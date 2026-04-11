@@ -35,7 +35,8 @@ volume="0.0dB"
 peak=
 cmixlev=
 surmixlev=
-version="2026-01"
+uuid=
+version="26.04.0"
 
 function usage()
 {
@@ -155,7 +156,7 @@ function get_acodec_info()
       codec_name="aac"
       if [ "$channels" = "6" ]; then
         channels=2        
-        aresample="aresample=${resampler}:matrix_encoding=dplii:cmixlev=${cmixlev}:surmixlev=${surmixlev}:lfe_mix_level=1.0"
+        aresample="aresample=${resampler}:matrix_encoding=dplii:clev=${cmixlev}:slev=${surmixlev}:lfe_mix_level=1.0"
       fi
     fi
   fi
