@@ -31,12 +31,12 @@ subtitle=
 drc=
 nopitch=
 soxr_support=
-volume="0.0dB"
+volume="-3.0dB"
 peak=
 cmixlev=
 surmixlev=
 uuid=
-version="26.04.0"
+version="26.06.0"
 
 function usage()
 {
@@ -51,11 +51,11 @@ function usage()
   echo "     -drc: set dyamic range compression used for ac3 input (default 0.0)"
   echo "     -b:   set audio bitrate (deafult ac3: 448k, aac: 256k)"
   echo "     -np:  no pitch correction (audio speed change only)"
-  echo "     -peak: set peak volume normalization (in dB, e.g. -1.0dB)"
-  echo "     -vol: set volume adjustment (ffmpeg volume filter syntax, default 0.0dB)"
+  echo "     -vol: set volume adjustment (ffmpeg volume filter syntax, default -3.0dB)"
   echo "     -o:   output filename"
   echo "     -s:   process only subtitle (srt only)"
   echo "     -n:   dry run (no conversion)"
+  echo "     -version: show the version"
   echo "     -h:   this info"
   exit
 }
@@ -156,7 +156,7 @@ function get_acodec_info()
       codec_name="aac"
       if [ "$channels" = "6" ]; then
         channels=2        
-        aresample="aresample=${resampler}:matrix_encoding=dplii:clev=${cmixlev}:slev=${surmixlev}:lfe_mix_level=1.0"
+        aresample="aresample=${resampler}:matrix_encoding=dplii:lfe_mix_level=10dB"
       fi
     fi
   fi
@@ -200,25 +200,10 @@ function change_audio()
     get_acodec_info "$1" "$id"
     command="ffmpeg -loglevel quiet -stats -hide_banner $drc -i '$1' -vn -map 0:a:$id -c:a $codec_name -ac $channels -b:a $bit_rate $levels"
 
-    # get peak volume normalization
-    if [ -n "$peak" ]; then
-      aresample="${aresample},volume=0.0dB,volumedetect"
-      # remove leading , if any
-      aresample=${aresample#,}
-      peakcommand="$command -af ${aresample} -loglevel info -f null /dev/null 2>&1 | grep 'max_volume' | sed -e 's/.*: //;s/ dB//'"
-      echo "---> calc peak volume audio $id"
-      if [ "$dry" = "yes" ]; then 
-        echo "$peakcommand"
-      else
-        max_volume=$(eval $peakcommand)
-        volume=$(echo "$peak - $max_volume" | bc -l)dB
-      fi
-    fi
-
     # check if no pitch correction is wanted
     if [ "$nopitch" = "yes" ]; then
       factor=$(echo "$sample_rate * $dest / $src" | bc -l)
-      aresample="${aresample},volume=$volume,asetrate=$factor,aresample=${sample_rate}:${resampler}"
+      aresample="${aresample},asetrate=$factor,aresample=${sample_rate}:${resampler},volume=$volume"
     else
       aresample="${aresample},volume=$volume,atempo=$dest/$src"
     fi
@@ -227,7 +212,11 @@ function change_audio()
  
     command="$command -af $aresample -y '$new_audio'"
     echo "---> audio $id"
-    [ "$dry" = "yes" ] && echo "$command" || eval $command
+    if [ "$dry" = "yes" ]; then
+      echo "$command"
+    else
+      eval $command
+    fi
 
     audio="$audio -itsoffset $start_time -i $new_audio"
     id=$(($id + 1))
@@ -241,7 +230,12 @@ function remux_video()
   echo "--> remuxing video to tbn 24000"
   remuxed="$uuid-rmx.mp4"
   command="ffmpeg -loglevel quiet -stats -hide_banner -i '$orig' -c copy -video_track_timescale 24000 -y '$remuxed'"
-  [ "$dry" = "yes" ] && { echo "$command"; return; } || eval $command
+  if [ "$dry" = "yes" ]; then
+    echo "$command"
+    return
+  else
+    eval $command
+  fi
   orig="$remuxed"
 }
 
@@ -251,7 +245,11 @@ function change_video_mux()
   echo "---> video and muxing"  
   factor=$(echo "$src / $dest" | bc -l)
   command="ffmpeg -loglevel quiet -stats -hide_banner -itsscale $factor -i '$1' $audio -i '$new_chapters' -map 0:v $audio_map $audio_lang -map_chapters $chap_map -c copy $vtag -y '$2'"
-  [ "$dry" = "yes" ] && echo "$command" || eval $command
+  if [ "$dry" = "yes" ]; then
+    echo "$command"
+  else
+    eval $command
+  fi
 }
 
 
@@ -299,15 +297,15 @@ while [ "$#" -gt 0 ] ; do
     -vol) volume="$2"
       shift
     ;;
-    -peak) peak="$(echo ${2/dB/})"
-      shift
-    ;;
     -s) subtitle="yes"
     ;;
     -o) output="$2"
       shift
     ;;
     -n) dry="yes"
+    ;;
+    -version) echo "pal2film version $version"
+    exit
     ;;
     -h) usage
     ;;
