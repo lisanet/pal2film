@@ -1,7 +1,7 @@
 #!/bin/zsh
 # pal2film - change from 25 fps to 23.976 fps without reencoding video
 # and adjusting audio so there's no change in audio pitch
-# (c) 2020-2025, Simone Karin Lehmann, BSD 2 clause license
+# (c) 2020-2026, Simone Karin Lehmann, BSD 2 clause license
 
 # default settings
 bitrate_ac3=448k
@@ -31,7 +31,7 @@ subtitle=
 drc=
 nopitch=
 soxr_support=
-volume="-3.0dB"
+volume="-1.5dB"
 peak=
 cmixlev=
 surmixlev=
@@ -51,7 +51,7 @@ function usage()
   echo "     -drc: set dyamic range compression used for ac3 input (default 0.0)"
   echo "     -b:   set audio bitrate (deafult ac3: 448k, aac: 256k)"
   echo "     -np:  no pitch correction (audio speed change only)"
-  echo "     -vol: set volume adjustment (ffmpeg volume filter syntax, default -3.0dB)"
+  echo "     -vol: set volume adjustment (ffmpeg volume filter syntax, default -1.5dB)"
   echo "     -o:   output filename"
   echo "     -s:   process only subtitle (srt only)"
   echo "     -n:   dry run (no conversion)"
