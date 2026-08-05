@@ -31,7 +31,7 @@ subtitle=
 drc=
 nopitch=
 soxr_support=
-volume="-1.5dB"
+volume="volume=-1.5dB"
 peak=
 cmixlev=
 surmixlev=
@@ -200,15 +200,21 @@ function change_audio()
     get_acodec_info "$1" "$id"
     command="ffmpeg -loglevel quiet -stats -hide_banner $drc -i '$1' -vn -map 0:a:$id -c:a $codec_name -ac $channels -b:a $bit_rate $levels"
 
+    # with ac3 do not use volume
+    [ "$codec_name" = "ac3" ] && volume=""
+
     # check if no pitch correction is wanted
     if [ "$nopitch" = "yes" ]; then
       factor=$(echo "$sample_rate * $dest / $src" | bc -l)
-      aresample="${aresample},asetrate=$factor,aresample=${sample_rate}:${resampler},volume=$volume"
+      aresample="${aresample},asetrate=$factor,aresample=${sample_rate}:${resampler},${volume}"
     else
-      aresample="${aresample},volume=$volume,atempo=$dest/$src"
+      aresample="${aresample},$volume,atempo=$dest/$src"
     fi
-    # remove leading , if any
+    # remove double ,
+    aresample=$(echo "$aresample" | tr -s ',')
+    # remove leading and trailing , if any
     aresample=${aresample#,}
+    aresample=${aresample%,}
  
     command="$command -af $aresample -y '$new_audio'"
     echo "---> audio $id"
