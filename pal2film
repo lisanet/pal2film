@@ -122,14 +122,33 @@ function get_acodec_count()
   chap_map=$(($acount + 1))
 }
 
-function get_mix_levels()
+function x_get_mix_levels()
 {
   local result=$(mediainfo "$1" | grep mixlev | tr -d " " | sed "s/:/=/")
   eval $result
   if [ "$channels" = "6" ]; then
-    cmixlev=${cmixlev:-3dB}
-    surmixlev=${surmixlev:-3dB}
+    cmixlev=${cmixlev:--3dB}
+    surmixlev=${surmixlev:--3dB}
   fi
+}
+
+get_mix_levels() {
+  local _input="$1"
+
+  local -A dmix=([Lt/Rt]=1 [Lo/Ro]=2 [3]=3)
+  result=$(mediainfo --Language=raw "$_input" | grep -e "mixlev" -e "mixmod" -e "dialnorm " | awk '{print "local " $1 "=" $3}')
+  eval $result
+  CLEV="${cmixlev:--3.0}"dB
+  SLEV="${surmixlev:--3.0}"dB
+  DIALNORM="$dialnorm"
+  DMIX_MODE="${dmix[$dmixmod]:-3}"
+  LTRT_CLEV="${ltrtcmixlev:-$cmixlev}"dB
+  LTRT_SLEV="${ltrtsurmixlev:-$surmixlev}"dB
+  LORO_CLEV="${lorocmixlev:-$cmixlev}"dB
+  LORO_SLEV="${lorosurmixlev:-$surmixlev}"dB
+
+  AC3LEVELS="-center_mixlev $CLEV -surround_mixlev $SLEV -dialnorm $DIALNORM"
+  AC3LEVELS="$AC3LEVELS -dmix_mode $DMIX_MODE -ltrt_cmixlev $LTRT_CLEV -ltrt_surmixlev $LTRT_SLEV -loro_cmixlev $LORO_CLEV -loro_surmixlev $LORO_SLEV"
 }
 
 function get_acodec_info()
@@ -150,13 +169,14 @@ function get_acodec_info()
     bit_rate=$bitrate_ac3
     drc="$drcscale"
     get_mix_levels "$1"
-    [ "$channels" = 6 ] && levels="-center_mixlev $cmixlev -surround_mixlev $surmixlev" || levels=
+    #[ "$channels" = 6 ] && levels="-center_mixlev $cmixlev -surround_mixlev $surmixlev" || levels=
+    [ "$channels" = 6 ] && levels="$AC3LEVELS" || levels=
     if [ "$forceaac" = "yes" ]; then
       levels=
       codec_name="aac"
       if [ "$channels" = "6" ]; then
         channels=2        
-        aresample="aresample=${resampler}:matrix_encoding=dplii:lfe_mix_level=10dB"
+        aresample="aresample=${resampler}:matrix_encoding=dplii:lfe_mix_level=7dB"
       fi
     fi
   fi
