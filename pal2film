@@ -4,8 +4,8 @@
 # (c) 2020-2026, Simone Karin Lehmann, BSD 2 clause license
 
 # default settings
-bitrate_ac3=448k
-bitrate_aac=256k
+bitrate_ac3=640k
+bitrate_dmix=256k
 drcscale="-drc_scale 0.0"
 
 ### internal vars
@@ -26,7 +26,10 @@ chap_map=
 audio_lang=
 aresample=
 resampler=
-forceaac=
+downmix=
+upmix=
+dmix_codec=
+dsur_mode=
 subtitle=
 drc=
 nopitch=
@@ -45,18 +48,20 @@ function usage()
   echo "change from 25 fps to 23.976 fps without reencoding video"
   echo "and adjusting audio so there's no change in audio pitch"
   echo "options:"
-  echo "     -i:   input pal video"
-  echo "     -a:   file which contains audio streams to process"
-  echo "     -aac: force aac, downmix if necessary"
-  echo "     -drc: set dyamic range compression used for ac3 input (default 0.0)"
-  echo "     -b:   set audio bitrate (deafult ac3: 448k, aac: 256k)"
-  echo "     -np:  no pitch correction (audio speed change only)"
-  echo "     -vol: set volume adjustment (ffmpeg volume filter syntax, default -1.5dB)"
-  echo "     -o:   output filename"
-  echo "     -s:   process only subtitle (srt only)"
-  echo "     -n:   dry run (no conversion)"
+  echo "     -i:     input pal video"
+  echo "     -a:     file which contains audio streams to process"
+  echo "     -aac:   downmix to aac 2 ch"
+  echo "     -ac3:   downmix to ac3 2 ch"
+  echo "     -upmix: upmix stereo to 5.1. works best with dolby surround encoded stereo"
+  echo "     -drc:   set dyamic range compression used for ac3 input (default 0.0)"
+  echo "     -b:     set audio bitrate (default 5.1: 640k, downmix: 256k)"
+  echo "     -np:    no pitch correction (audio speed change only)"
+  echo "     -vol:   set volume adjustment (ffmpeg volume filter syntax, default -1.5dB)"
+  echo "     -o:     output filename"
+  echo "     -s:     process only subtitle (srt only)"
+  echo "     -n:     dry run (no conversion)"
   echo "     -version: show the version"
-  echo "     -h:   this info"
+  echo "     -h:     this info"
   exit
 }
 
@@ -138,16 +143,16 @@ get_mix_levels() {
   local -A dmix=([Lt/Rt]=1 [Lo/Ro]=2 [3]=3)
   result=$(mediainfo --Language=raw "$_input" | grep -e "mixlev" -e "mixmod" -e "dialnorm " | awk '{print "local " $1 "=" $3}')
   eval $result
-  CLEV="${cmixlev:--3.0}"dB
-  SLEV="${surmixlev:--3.0}"dB
-  DIALNORM="$dialnorm"
+  cmixlev="${cmixlev:--3.0}"
+  surmixlev="${surmixlev:--3.0}"
+  DIALNORM="${dialnorm:-31}"
   DMIX_MODE="${dmix[$dmixmod]:-3}"
   LTRT_CLEV="${ltrtcmixlev:-$cmixlev}"dB
   LTRT_SLEV="${ltrtsurmixlev:-$surmixlev}"dB
   LORO_CLEV="${lorocmixlev:-$cmixlev}"dB
   LORO_SLEV="${lorosurmixlev:-$surmixlev}"dB
 
-  AC3LEVELS="-center_mixlev $CLEV -surround_mixlev $SLEV -dialnorm $DIALNORM"
+  AC3LEVELS="-center_mixlev ${cmixlev}dB -surround_mixlev ${surmixlev}dB -dialnorm $DIALNORM"
   AC3LEVELS="$AC3LEVELS -dmix_mode $DMIX_MODE -ltrt_cmixlev $LTRT_CLEV -ltrt_surmixlev $LTRT_SLEV -loro_cmixlev $LORO_CLEV -loro_surmixlev $LORO_SLEV"
 }
 
@@ -158,7 +163,8 @@ function get_acodec_info()
   drc=
   resampler="resampler=swr"
   [ "$soxr_support" = "soxr" ] && resampler="resampler=soxr:precision=28"
-  
+  aresample="aresample=${resampler}"
+
   # get info from the middle of the video to avoid intros/outros with different audio settings
 
   local duration=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$1")
@@ -169,14 +175,23 @@ function get_acodec_info()
     bit_rate=$bitrate_ac3
     drc="$drcscale"
     get_mix_levels "$1"
-    #[ "$channels" = 6 ] && levels="-center_mixlev $cmixlev -surround_mixlev $surmixlev" || levels=
+
+    # upmix
+    if [ -n "$upmix" ]; then
+      channels=6
+      codec_name="ac3"
+      downmix="no"
+    fi
+
     [ "$channels" = 6 ] && levels="$AC3LEVELS" || levels=
-    if [ "$forceaac" = "yes" ]; then
+    if [ "$downmix" = "yes" ]; then
       levels=
-      codec_name="aac"
+      codec_name="$dmix_codec"
+      bit_rate="$bitrate_dmix"
+      [ "$codec_name" = "ac3" ] && dsur_mode="-dsur_mode on"
       if [ "$channels" = "6" ]; then
         channels=2        
-        aresample="aresample=${resampler}:matrix_encoding=dplii:lfe_mix_level=7dB"
+        aresample="${aresample}:matrix_encoding=dplii:lfe_mix_level=7dB"
       fi
     fi
   fi
@@ -184,13 +199,8 @@ function get_acodec_info()
     codec_name="aac"
   fi
 
-  #new_audio="new_audio_$id.$codec_name"
   new_audio="$uuid-a_$id.$codec_name"
-
-  if [ "$codec_name" = "aac" ]; then
-    bit_rate=$bitrate_aac
-    codec_name="aac_at"
-  fi
+  [ "$codec_name" = "aac" ] && codec_name="aac_at"
 
   # if bitrate is set from command line, override default
   if [ -n "$bitrate" ]; then
@@ -218,7 +228,7 @@ function change_audio()
   id=0
   while [ $id -lt $acount ]; do
     get_acodec_info "$1" "$id"
-    command="ffmpeg -loglevel quiet -stats -hide_banner $drc -i '$1' -vn -map 0:a:$id -c:a $codec_name -ac $channels -b:a $bit_rate $levels"
+    command="ffmpeg -loglevel quiet -stats -hide_banner $drc -i '$1' -vn -map 0:a:$id -c:a $codec_name -ac $channels -b:a $bit_rate $levels $dsur_mode"
 
     # with ac3 do not use volume
     [ "$codec_name" = "ac3" ] && volume=""
@@ -226,9 +236,9 @@ function change_audio()
     # check if no pitch correction is wanted
     if [ "$nopitch" = "yes" ]; then
       factor=$(echo "$sample_rate * $dest / $src" | bc -l)
-      aresample="${aresample},asetrate=$factor,aresample=${sample_rate}:${resampler},${volume}"
+      aresample="asetrate=$factor,${upmix},${aresample}:sample_rate=${sample_rate},${volume}"
     else
-      aresample="${aresample},$volume,atempo=$dest/$src"
+      aresample="${upmix},${aresample},$volume,atempo=$dest/$src"
     fi
     # remove double ,
     aresample=$(echo "$aresample" | tr -s ',')
@@ -284,8 +294,6 @@ function change_all()
   echo
   echo "---> ### converting pal to film: $orig ###"
 
-  uuid=$(uuidgen)
-  uuid=${uuid:0:8}
   if [ -n "$in_audio" ]; then
     change_audio "$in_audio"
     change_chapters "$in_audio"
@@ -310,8 +318,14 @@ while [ "$#" -gt 0 ] ; do
     -a) in_audio="$2"
       shift
     ;;
-    -aac) forceaac="yes"
+    -aac) downmix="yes"
+      dmix_codec="aac"
     ;;
+    -ac3) downmix="yes"
+      dmix_codec="ac3"
+      ;;
+    -upmix) upmix="surround=chl_out=5.1"
+      ;;
     -drc) drcscale="-drc_scale $2"
       shift
       ;;
@@ -355,6 +369,9 @@ ext=${orig##*.}
 get_vcodec_info "$orig"
 
 [ "$fps" != "25" ] && echoerr "Not a pal video. fps: $fps"
+
+uuid=$(uuidgen)
+uuid=${uuid:0:8}
 
 [ "$tbn" -ne "24000" ] && remux_video
 
