@@ -25,7 +25,6 @@ acount=
 chap_map=
 audio_lang=
 aresample=
-resampler=
 downmix=
 upmix=
 dmix_codec=
@@ -35,7 +34,6 @@ drc=
 nopitch=
 soxr_support=
 volume="volume=-1.5dB"
-peak=
 cmixlev=
 surmixlev=
 uuid=
@@ -127,30 +125,20 @@ function get_acodec_count()
   chap_map=$(($acount + 1))
 }
 
-function x_get_mix_levels()
-{
-  local result=$(mediainfo "$1" | grep mixlev | tr -d " " | sed "s/:/=/")
-  eval $result
-  if [ "$channels" = "6" ]; then
-    cmixlev=${cmixlev:--3dB}
-    surmixlev=${surmixlev:--3dB}
-  fi
-}
-
 get_mix_levels() {
   local _input="$1"
 
   local -A dmix=([Lt/Rt]=1 [Lo/Ro]=2 [3]=3)
-  result=$(mediainfo --Language=raw "$_input" | grep -e "mixlev" -e "mixmod" -e "dialnorm " | awk '{print "local " $1 "=" $3}')
+  local result=$(mediainfo --Language=raw "$_input" | grep -e "mixlev" -e "mixmod" -e "dialnorm " | awk '{print "local " $1 "=" $3}')
   eval $result
   cmixlev="${cmixlev:--3.0}"
   surmixlev="${surmixlev:--3.0}"
-  DIALNORM="${dialnorm:-31}"
-  DMIX_MODE="${dmix[$dmixmod]:-3}"
-  LTRT_CLEV="${ltrtcmixlev:-$cmixlev}"dB
-  LTRT_SLEV="${ltrtsurmixlev:-$surmixlev}"dB
-  LORO_CLEV="${lorocmixlev:-$cmixlev}"dB
-  LORO_SLEV="${lorosurmixlev:-$surmixlev}"dB
+  local DIALNORM="${dialnorm:-31}"
+  local DMIX_MODE="${dmix[$dmixmod]:-3}"
+  local LTRT_CLEV="${ltrtcmixlev:-$cmixlev}"dB
+  local LTRT_SLEV="${ltrtsurmixlev:-$surmixlev}"dB
+  local LORO_CLEV="${lorocmixlev:-$cmixlev}"dB
+  local LORO_SLEV="${lorosurmixlev:-$surmixlev}"dB
 
   AC3LEVELS="-center_mixlev ${cmixlev}dB -surround_mixlev ${surmixlev}dB -dialnorm $DIALNORM"
   AC3LEVELS="$AC3LEVELS -dmix_mode $DMIX_MODE -ltrt_cmixlev $LTRT_CLEV -ltrt_surmixlev $LTRT_SLEV -loro_cmixlev $LORO_CLEV -loro_surmixlev $LORO_SLEV"
@@ -161,7 +149,7 @@ function get_acodec_info()
   id=${2:-0} # default for id is 0
   local language=
   drc=
-  resampler="resampler=swr"
+  local resampler="resampler=swr"
   [ "$soxr_support" = "soxr" ] && resampler="resampler=soxr:precision=28"
   aresample="aresample=${resampler}"
 
@@ -169,7 +157,7 @@ function get_acodec_info()
 
   local duration=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$1")
   local ts=$(echo "$duration / 2" | bc -l )
-  settings=$(ffprobe -v error -select_streams a:$id -show_entries stream=codec_name,sample_rate,channels,start_time:stream_tags=language -read_intervals "$ts%+1" -of flat=s='|' "$1" | sed 's/.*|//')
+  local settings=$(ffprobe -v error -select_streams a:$id -show_entries stream=codec_name,sample_rate,channels,start_time:stream_tags=language -read_intervals "$ts%+1" -of flat=s='|' "$1" | sed 's/.*|//')
   eval $settings
   if [ "$codec_name" = "ac3" ]; then
     bit_rate=$bitrate_ac3
@@ -217,13 +205,13 @@ function get_vcodec_info()
   local settings=$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,r_frame_rate,time_base  -of default=nw=1 "$1")
   eval $settings
   [ "$codec_name" = "hevc" ] && vtag="-vtag hvc1"
-  fps=$(echo "$r_frame_rate" | cut -d "/" -f1)
-  tbn=$(echo "$time_base" | cut -d "/" -f2)
+  fps="${r_frame_rate%%/*}"
+  tbn="${time_base##*/}"
 }
 
 function change_audio()
 {
-  local command peakcommand id max_volume factor
+  local command id max_volume factor
   get_acodec_count "$1"
   id=0
   while [ $id -lt $acount ]; do
@@ -262,10 +250,10 @@ function change_audio()
 
 function remux_video()
 {
-  local command
+  local command remuxed
   echo "--> remuxing video to tbn 24000"
   remuxed="$uuid-rmx.mp4"
-  command="ffmpeg -loglevel quiet -stats -hide_banner -i '$orig' -c copy -video_track_timescale 24000 -y '$remuxed'"
+  command="ffmpeg -loglevel quiet -stats -hide_banner -i '$1' -c copy -video_track_timescale 24000 -y '$remuxed'"
   if [ "$dry" = "yes" ]; then
     echo "$command"
     return
@@ -373,10 +361,10 @@ get_vcodec_info "$orig"
 uuid=$(uuidgen)
 uuid=${uuid:0:8}
 
-[ "$tbn" -ne "24000" ] && remux_video
+[ "$tbn" -ne "24000" ] && remux_video "$orig"
 
 # check for libsoxr support for aresample
-soxr_support=$(ffmpeg 2>&1 | grep -o soxr)
+soxr_support=$(ffmpeg -version | grep -o soxr)
 
 change_all
 
