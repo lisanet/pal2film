@@ -128,4 +128,4 @@ As long as the source is truly film-based PAL material.
 
 PAL speedup is a historical artifact.
 
-pal2film exists to undo it — precisely, transparently, and without quality loss.
+pal2film exists to undo it — precisely, transparently, and without video quality loss.
