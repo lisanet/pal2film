@@ -39,7 +39,7 @@ peak=
 cmixlev=
 surmixlev=
 uuid=
-version="26.06.0"
+version="26.09.0"
 
 function usage()
 {
@@ -56,7 +56,7 @@ function usage()
   echo "     -drc:   set dyamic range compression used for ac3 input (default 0.0)"
   echo "     -b:     set audio bitrate (default 5.1: 640k, downmix: 256k)"
   echo "     -np:    no pitch correction (audio speed change only)"
-  echo "     -vol:   set volume adjustment (ffmpeg volume filter syntax, default -1.5dB)"
+  echo "     -vol:   set volume headroom for downmixing (ffmpeg volume filter syntax, default -1.5dB)"
   echo "     -o:     output filename"
   echo "     -s:     process only subtitle (srt only)"
   echo "     -n:     dry run (no conversion)"

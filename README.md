@@ -31,21 +31,24 @@ It converts **25 fps PAL masters** back to their original **23.976 fps (24000/10
 
 ```
 pal2film [options] filename
+version: 26.09.0
 change from 25 fps to 23.976 fps without reencoding video
 and adjusting audio so there's no change in audio pitch
 options:
-     -i:   input pal video
-     -a:   file which contains audio streams to process
-     -aac: force aac, downmix if necessary
-     -drc: set dyamic range compression used for ac3 input (default 0.0)
-     -b:   set audio bitrate (deafult ac3: 448k, aac: 256k)
-     -np:  no pitch correction (audio speed change only)
-     -peak: set peak volume normalization (in dB, e.g. -1.0dB)
-     -vol: set volume adjustment (ffmpeg volume filter syntax, default 0.0dB)
-     -o:   output filename
-     -s:   process only subtitle (srt only)
-     -n:   dry run (no conversion)
-     -h:   this info
+     -i:     input pal video
+     -a:     file which contains audio streams to process
+     -aac:   downmix to aac 2 ch
+     -ac3:   downmix to ac3 2 ch
+     -upmix: upmix stereo to 5.1. works best with dolby surround encoded stereo
+     -drc:   set dyamic range compression used for ac3 input (default 0.0)
+     -b:     set audio bitrate (default 5.1: 640k, downmix: 256k)
+     -np:    no pitch correction (audio speed change only)
+     -vol:   set volume headroom for downmixing (ffmpeg volume filter syntax, default -1.5dB)
+     -o:     output filename
+     -s:     process only subtitle (srt only)
+     -n:     dry run (no conversion)
+     -version: show the version
+     -h:     this info
 ```
 
 ## 🛠 Requirements
@@ -134,7 +137,6 @@ These options are:
 - downmixing 5.1 ac3 to Dolby ProLogic II, including the LFE channel
 - adjustable dynamic range compression
 - volume manipulation
-- peak normalization
 
 ### Pitch Correction
 
@@ -158,11 +160,7 @@ When reencoding 5.1 AC§, pal2film uses no dynamic range compression (drc). To a
 
 ### Volume manipulation
 
-Although the overall volume is preserved when re-encoding or downmixing, some audio streams might need some volume attenuation. This can be done with the `-vol`option. You can either specify a factor (e.g. `-vol 2.0` means doubling the volume) or a decibel value, eg. `-vol 4.5dB` will give an attenuation of 4.5dB.
-
-### Peak normalisation
-
-pal2film offers some basic peak normalisation with the `-peak` option. You must specify some headroom value, eg. `-peak -1.0dB` will give you a headroom of 1dB. Be very careful with this option and always use some headroom to avoid clipping, especially when downmixing.
+Although the overall volume is preserved when re-encoding or downmixing, some audio streams might need some volume attenuation. This can be done with the `-vol`option. This sets the headroom left after downmixing. You can either specify a factor or a decibel value, eg. `-vol 4.5dB` will give a headroom of 4.5dB. Default is a headroom aof -1.5 dB (-vol -1.5dB)
 
 ## 🧾 Chapters and Subtitles
 
