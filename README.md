@@ -25,7 +25,6 @@ It converts **25 fps PAL masters** back to their original **23.976 fps (24000/10
 - Optional downmixing to Dolby Pro Logic II matrix encoding including LFE channel
 - Dynamic Range Compression adjustable
 - Manual volume adjustment
-- Optional peak volume normalization 
 
 ## ⚙️ Usage
 
