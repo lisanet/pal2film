@@ -155,11 +155,11 @@ pal2film enhances the standard downmix by including the low frequency effects (L
 
 ### Dynamic range compression
 
-When reencoding 5.1 AC§, pal2film uses no dynamic range compression (drc). To apply range compression, use the `-drc`option. A value of `0`means no compression, a value of `1`means fill compression.
+When reencoding 5.1 AC3, pal2film uses no dynamic range compression (drc). To apply range compression, use the `-drc`option. A value of `0`means no compression, a value of `1`means full compression.
 
 ### Volume manipulation
 
-Although the overall volume is preserved when re-encoding or downmixing, some audio streams might need some volume attenuation. This can be done with the `-vol`option. This sets the headroom left after downmixing. You can either specify a factor or a decibel value, eg. `-vol 4.5dB` will give a headroom of 4.5dB. Default is a headroom aof -1.5 dB (-vol -1.5dB)
+Although the overall volume is preserved when re-encoding or downmixing, some audio streams might need some volume attenuation. This can be done with the `-vol`option. This sets the headroom left after downmixing. You can either specify a factor or a decibel value, eg. `-vol 4.5dB` will give a headroom of 4.5dB. Default is a headroom of -1.5 dB (-vol -1.5dB)
 
 ## 🧾 Chapters and Subtitles
 
